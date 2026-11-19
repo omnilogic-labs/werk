@@ -890,10 +890,9 @@ test("retained records restore lazily, on demand, and give their terminal back w
     // Startup reads headers, not screens: four retained records, no terminals.
     expect(daemon.diagnostics().sessions).toBe(4);
     expect(factory.allocated()).toBe(0);
-    // A snapshot from another engine build is refused without decoding it.
-    expect((await client.get(stale)).checkpoint).toMatchObject({
-      decodable: false,
-    });
+    // A snapshot from another engine build was dropped at load: the record
+    // stays, with no saved screen.
+    expect((await client.get(stale)).checkpoint).toBeUndefined();
     expect((await client.get(good)).checkpoint).toMatchObject({
       decodable: true,
     });

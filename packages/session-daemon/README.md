@@ -320,9 +320,13 @@ reports change rather than daemon liveness; a write that fails leaves the record
 owing one, and the next look retries it.
 
 Checkpoints retain metadata and versioned snapshots. Recovery never restores a
-live process. Startup validates a saved snapshot's header, meaning the engine
-build, the snapshot format and non-empty bytes within `checkpointMaxBytes`,
-instead of decoding it. `checkpoint.decodable` reports that check. So a daemon
+live process. Startup drops a saved screen that came from another engine build
+or snapshot format: the record keeps its id, name, labels and state, loses the
+snapshot, is rewritten atomically without it, and logs one `checkpoint.dropped`
+line. It then behaves like a record that never saved a screen. Startup
+validates the header of every other saved snapshot, meaning non-empty bytes
+within `checkpointMaxBytes`, instead of decoding it. `checkpoint.decodable`
+reports that check. So a daemon
 holding hundreds of retained records builds a terminal for none of them: 128
 records at the default cap start in about 0.2 s and 120 MB rather than about
 11 s and 1.6 GB (one Linux machine, Bun 1.3.14).
@@ -349,7 +353,7 @@ session: it queues the saved screen, the recorded exit when there is one, and
 `ended`, and counts against the attachment limit only while it is being
 delivered. Input and resize on a record with no live process are refused as
 `CONFLICT`, so a saved screen is never reflowed after the process that produced
-it has gone. Unreadable checkpoints are preserved. Snapshot decode failures
+it has gone. Unreadable checkpoints from this build are preserved. Snapshot decode failures
 remain visible in retained session listings.
 
 ## Logging

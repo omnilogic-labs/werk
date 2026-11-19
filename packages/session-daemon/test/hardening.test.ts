@@ -342,7 +342,8 @@ test("engine write and snapshot faults end only their session; failed attach ret
   }
 });
 
-test("mismatched and corrupt checkpoints remain byte-for-byte preserved with lost metadata", async () => {
+test("a screen from another engine build is dropped at load; a corrupt one from this build is kept", async () => {
+  const lines: Record<string, unknown>[] = [];
   const t = await fixture();
   const session = await t.client.create({
     argv: shellArgv,
@@ -350,16 +351,32 @@ test("mismatched and corrupt checkpoints remain byte-for-byte preserved with los
     name: "saved-name",
     labels: { project: "saved" },
   });
+  const other = await t.client.create({
+    argv: shellArgv,
+    size: { cols: 80, rows: 24 },
+    name: "other-name",
+  });
   await t.client.close();
   await t.daemon.close();
   const file = join(t.config.stateDir, `${session.id}.json`);
   const saved = JSON.parse(await readFile(file, "utf8"));
   saved.info.state = "running";
   saved.snapshot.engineBuild = "unknown-engine";
-  const text = JSON.stringify(saved);
-  await writeFile(file, text);
+  await writeFile(file, JSON.stringify(saved));
+  const keptFile = join(t.config.stateDir, `${other.id}.json`);
+  const kept = JSON.parse(await readFile(keptFile, "utf8"));
+  kept.snapshot.bytes = Buffer.from([0, 1, 2]).toString("base64");
+  const keptText = JSON.stringify(kept);
+  await writeFile(keptFile, keptText);
   await writeFile(join(t.config.stateDir, "corrupt.json"), "{broken");
-  const recovered = await createSessionDaemon(t.config);
+  const recovered = await createSessionDaemon({
+    ...t.config,
+    log: {
+      write: (level, event, fields) =>
+        void lines.push({ level, event, ...fields }),
+      close: () => {},
+    },
+  });
   const pipe = duplex();
   recovered.accept(pipe.server);
   const client = await connectSessionClient({ transport: pipe.client });
@@ -368,15 +385,21 @@ test("mismatched and corrupt checkpoints remain byte-for-byte preserved with los
     expect(info.state).toBe("lost");
     expect(info.name).toBe("saved-name");
     expect(info.labels).toEqual({ project: "saved" });
-    expect(info.checkpoint?.decodable).toBe(false);
+    expect(info.checkpoint).toBeUndefined();
     await expect(client.readScreen(session.id)).rejects.toMatchObject({
       code: "UNSUPPORTED",
     });
+    expect(lines.filter((l) => l.event === "checkpoint.dropped")).toEqual([
+      expect.objectContaining({ sessionId: session.id }),
+    ]);
   } finally {
     await client.close();
     await recovered.close();
   }
-  expect(await readFile(file, "utf8")).toBe(text);
+  const rewritten = JSON.parse(await readFile(file, "utf8"));
+  expect(rewritten.snapshot).toBeUndefined();
+  expect(rewritten.info.name).toBe("saved-name");
+  expect(await readFile(keptFile, "utf8")).toBe(keptText);
   expect(await readFile(join(t.config.stateDir, "corrupt.json"), "utf8")).toBe(
     "{broken",
   );

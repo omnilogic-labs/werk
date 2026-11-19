@@ -1321,7 +1321,37 @@ export async function createSessionDaemon(config: DaemonConfig) {
         r.info.state = "lost";
       // A record comes back as bytes, not as a terminal: the header is checked
       // here and the screen is decoded the first time something reads it.
-      if (saved.snapshot) {
+      // A screen from another engine build or snapshot format is dropped, not
+      // kept: the record stays and behaves as one that never saved a screen.
+      if (
+        saved.snapshot &&
+        (saved.snapshot.engineBuild !== config.engineFactory.buildId ||
+          saved.snapshot.formatVersion !==
+            config.engineFactory.snapshotFormatVersion)
+      ) {
+        log.write("info", "checkpoint.dropped", {
+          sessionId: r.info.id,
+          reason:
+            saved.snapshot.engineBuild !== config.engineFactory.buildId
+              ? `Saved screen came from engine ${saved.snapshot.engineBuild}`
+              : `Saved screen uses snapshot format ${saved.snapshot.formatVersion}`,
+        });
+        delete r.info.checkpoint;
+        const file = path.join(config.stateDir, `${r.info.id}.json`);
+        try {
+          await fs.writeFile(`${file}.tmp`, JSON.stringify({ info: r.info }), {
+            mode: 0o600,
+          });
+          await fs.rename(`${file}.tmp`, file);
+        } catch (error) {
+          // The file still holds the old screen; the next checkpoint rewrites it.
+          log.write("warn", "checkpoint.failed", {
+            sessionId: r.info.id,
+            ...errorFields(error),
+          });
+          r.dirty = true;
+        }
+      } else if (saved.snapshot) {
         r.checkpoint = {
           ...saved.snapshot,
           bytes: new Uint8Array(Buffer.from(saved.snapshot.bytes, "base64")),

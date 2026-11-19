@@ -343,9 +343,11 @@ workload.
 The packages remain private and should be built and deployed together. The
 handshake carries the protocol version independently of the engine build and the
 snapshot format version. A protocol mismatch refuses the connection. An engine
-or snapshot mismatch permits the connection and listing, but a saved screen may
-be undecodable. Consumers should inspect `checkpoint.decodable` and its reason,
-and should not read a successful connection as proof of snapshot support.
+or snapshot mismatch permits the connection and listing, but the daemon drops
+any saved screen from another engine build or snapshot format when it loads its
+records: the record stays, without a screen. A screen that fails to decode
+under the current build can still be undecodable, so consumers should inspect
+`checkpoint.decodable` and its reason.
 
 Before replacing a daemon, inspect the active sessions and save the state
 directory. A planned shutdown terminates its processes and retains checkpoints.
@@ -354,9 +356,9 @@ record; it does not revive the process or recover output newer than that
 checkpoint. There is no uninterrupted process-preserving daemon upgrade
 contract.
 
-Undecodable checkpoint files are preserved for diagnosis or use with a
-compatible engine. Keep a copy of those files before removing a record or
-changing engines. A daemon that serves a lower `scrollbackMaxBytes` than a
+Screens from another engine build are dropped at load, so keep a copy of the
+state directory before changing engines if you want them back. Corrupt
+checkpoint files from the current build are preserved for diagnosis. A daemon that serves a lower `scrollbackMaxBytes` than a
 record was created with restores that record at the lower budget and prunes its
 oldest pages.
 
