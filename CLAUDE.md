@@ -211,8 +211,9 @@ order. Do not open a pull request unless you were asked for one.
 A passing local suite is evidence about one machine. werk targets Linux, macOS
 and Windows, and the machine a change is written on covers at most one of them.
 
-`main` carries known lane failures today: issue #30 on macOS and issue #31 on
-Windows, both open. So the bar is a run no worse than the base: the lanes that
+`main` carries a known lane failure today: issue #30 on macOS, open. Windows
+runs the client lane (`bun run test:client`) only, because its daemon code is
+gone. So the bar is a run no worse than the base: the lanes that
 could observe the change pass, and nothing fails that was not failing already.
 Read a red lane against the open issues rather than against a remembered list.
 [docs/platforms.md](docs/platforms.md) weighs a failure on each platform. Which

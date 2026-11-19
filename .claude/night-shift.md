@@ -57,8 +57,8 @@ pinned a colour the palette no longer painted. The unit that broke it could not
 run the browser lane on its machine and replaced the assertion with a manual
 walk of the page, so only CI caught it.
 
-`#30` on macOS and `#31` on Windows are open failures, so measure a run against
-that baseline rather than against green.
+`#30` on macOS is an open failure, so measure a run against that baseline
+rather than against green.
 
 **`UNVERIFIED` is for what no runner can reach.** When something genuinely
 cannot be verified, mark it `UNVERIFIED` and say what the grade therefore does
