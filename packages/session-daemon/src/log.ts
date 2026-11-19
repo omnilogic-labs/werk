@@ -23,6 +23,7 @@ export type LogEvent =
   | "checkpoint.failed"
   | "preview.failed"
   | "checkpoint.unreadable"
+  | "checkpoint.dropped"
   | "checkpoint.oversize"
   | "attachment.attach"
   | "attachment.detach"
