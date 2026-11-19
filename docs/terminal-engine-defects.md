@@ -6,10 +6,11 @@ which is `vendor/editor/packages/terminal/assets/terminal.wasm` here.
 
 ## An appended grapheme does not dirty its row
 
-The pinned engine build has a defect. It is present in libghostty-vt 1.0.1, and
-was present in the development build werk pinned before it. A combining mark or a zero width joiner
-that attaches to a cell already holding a codepoint changes that cell: its
-content tag becomes `CODEPOINT_GRAPHEME` and its grapheme list grows. But
+The pinned engine build has a defect. It is present in libghostty-vt 1.0.1, in
+the development build werk pinned before it, and in ghostty `main` at
+`2f5c8b17f75e` (2026-11-19). A combining mark or a zero width joiner that
+attaches to a cell already holding a codepoint changes that cell: its content
+tag becomes `CODEPOINT_GRAPHEME` and its grapheme list grows. But
 `ghostty_render_state_update` leaves the global dirty state at
 `GHOSTTY_RENDER_STATE_DIRTY_FALSE`, no row reports itself dirty, and the render
 state does not re-copy the row, so its own view of that cell stays at the old
@@ -20,18 +21,29 @@ write is the control and behaves as documented, dirtying the row it touched and
 the row the cursor left.
 
 Only the render state C ABI is involved, so the behaviour restates against a
-native build or in Zig: write `e`, update and clean a long-lived render state,
-write U+0301, and the next update reports `FALSE` while a render state created
-fresh after that write shows both codepoints in the cell.
+native build: write `e`, update and clean a long-lived render state, write
+U+0301, and the next update reports `FALSE` while a render state created fresh
+after that write shows both codepoints in the cell. A C program that does this
+gives the same output on native builds of 1.0.1 and of `main`.
+
+The defect only shows with grapheme clustering, mode 2027, off, which is the
+default. With mode 2027 on, the same input dirties the row. That points at the
+zero-width branch of `Terminal.print` in ghostty's `src/terminal/Terminal.zig`,
+which appends the grapheme without calling `cursorMarkDirty`, while the mode
+2027 branch calls it. Adding that call to a local build of `main` made the repro
+report the row dirty; the change has not been run against ghostty's tests.
 
 What is established is that a combining mark and a zero width joiner appended to
 an existing cell each leave the row clean. Whether other cell mutations that do
 not move the cursor are affected is not, though scripts covering insert and
 delete of characters and lines, scroll regions, tabs and backspace, alt screen,
-hyperlinks, underline colours and OSC 4/10/11 found nothing else. Where the
-omission sits in the Zig source is unknown, and the behaviour has not been
-reported to <https://github.com/ghostty-org/ghostty/issues>, which is where it
-belongs.
+hyperlinks, underline colours and OSC 4/10/11 found nothing else.
+
+The behaviour has not been reported upstream yet. A draft report with the repro
+and its output is in
+[upstream/ghostty-grapheme-dirty.md](upstream/ghostty-grapheme-dirty.md), for
+the owner to file as an Issue Triage discussion at
+<https://github.com/ghostty-org/ghostty/discussions>.
 
 `vendor/editor/packages/terminal/src/engine.ts` works around it with a `wrote` flag set on
 every `ghostty_terminal_vt_write`. Where a frame follows a write and the dirty
