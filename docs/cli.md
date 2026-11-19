@@ -858,6 +858,12 @@ ssh_config for the list to pick from, asks the machine you picked about itself,
 shows the exact TOML it would add, and only then writes. Re-running it offers to
 add another, change one, choose the default, or remove one.
 
+The first ssh host you add also gets one more question: whether it should be the
+host werk puts work on when nobody names one. On Windows, where there is no
+`local` host, that is every first host. Later hosts are not asked, and
+`--default` sets it without asking, while `--yes` and `--no-input` leave it
+unset.
+
 ```sh
 werk config setup --host beast --ssh beast --workspace-root /srv/werk --default --yes
 ```

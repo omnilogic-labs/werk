@@ -617,3 +617,97 @@ test("on Windows removing the default host unsets it rather than pointing at loc
     talk.done();
   }
 }, 20000);
+
+/** Windows with nothing but the built-in hosts, which there is none of. */
+function freshWindows(hosts: Record<string, Host> = {}): MergedConfig {
+  return mergeLayers([
+    {
+      name: "defaults",
+      origin: "built in",
+      values: builtInDefaults({}, "/home/tester", "win32"),
+      hosts: builtInHosts("win32"),
+    },
+    {
+      name: "user",
+      origin: "/home/tester/.werk/config.toml",
+      values: {},
+      hosts,
+    },
+  ]);
+}
+
+const flagged = { host: "beast", ssh: "beast.example", workspaceRoot: "/srv" };
+
+test("on Windows the first ssh host is asked about, and yes makes it the default", async () => {
+  const written: { edit?: ConfigEdit } = {};
+  const talk = conversation([
+    ENTER, // Make beast the host werk puts work on when nobody names one? yes
+    ENTER, // Write it? yes
+  ]);
+  try {
+    const result = await runSetup(
+      asking(),
+      flagged,
+      deps(written, {
+        prompt: talk.prompt,
+        load: async () => freshWindows(),
+        platform: "win32",
+      }),
+    );
+    expect(written.edit?.set).toEqual({ defaultHost: "beast" });
+    expect(result.json.settings).toEqual([
+      { key: "defaultHost", from: null, to: "beast" },
+    ]);
+  } finally {
+    talk.done();
+  }
+}, 20000);
+
+test("on Windows answering no writes the host and no default", async () => {
+  const written: { edit?: ConfigEdit } = {};
+  const talk = conversation([
+    "n", // Make beast the host werk puts work on when nobody names one? no
+    ENTER,
+    ENTER, // Write it? yes
+  ]);
+  try {
+    const result = await runSetup(
+      asking(),
+      flagged,
+      deps(written, {
+        prompt: talk.prompt,
+        load: async () => freshWindows(),
+        platform: "win32",
+      }),
+    );
+    expect(written.edit?.hosts?.beast).toBeDefined();
+    expect(written.edit?.set).toBeUndefined();
+    expect(result.json.settings).toEqual([]);
+  } finally {
+    talk.done();
+  }
+}, 20000);
+
+test("on Windows a second ssh host is not asked about", async () => {
+  const written: { edit?: ConfigEdit } = {};
+  // Only "Write it?" is answered. If the default question were asked, it would
+  // take that Enter and the write prompt would never be answered.
+  const talk = conversation([ENTER]);
+  try {
+    const result = await runSetup(
+      asking(),
+      { host: "spare", ssh: "spare.example", workspaceRoot: "/srv" },
+      deps(written, {
+        prompt: talk.prompt,
+        load: async () =>
+          freshWindows({ beast: { kind: "ssh", sshHost: "beast.example" } }),
+        platform: "win32",
+      }),
+    );
+    expect(written.edit?.hosts?.spare).toBeDefined();
+    expect(written.edit?.set).toBeUndefined();
+    expect(result.json.settings).toEqual([]);
+  } finally {
+    talk.done();
+  }
+}, 20000);
