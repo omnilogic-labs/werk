@@ -40,7 +40,7 @@ With mode 2027 on, the same input dirties the row as expected.
 The cause looks like the zero-width branch of `Terminal.print` in
 `src/terminal/Terminal.zig`, which calls `appendGrapheme` without calling
 `cursorMarkDirty` first. The mode 2027 branch a few lines above it does call it
-([line 2121 at 2f5c8b1](https://github.com/ghostty-org/ghostty/blob/2f5c8b17f75e39df9fb5ac81e55814f47b2d939c/src/terminal/Terminal.zig#L2121),
+([line 2122 at 2f5c8b1](https://github.com/ghostty-org/ghostty/blob/2f5c8b17f75e39df9fb5ac81e55814f47b2d939c/src/terminal/Terminal.zig#L2122),
 compared with
 [line 2182](https://github.com/ghostty-org/ghostty/blob/2f5c8b17f75e39df9fb5ac81e55814f47b2d939c/src/terminal/Terminal.zig#L2182)).
 Adding `self.screens.active.cursorMarkDirty();` before line 2182 makes the
